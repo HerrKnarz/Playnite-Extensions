@@ -8,12 +8,14 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Threading.Tasks;
+using System.Windows.Controls;
 
 namespace ScreenshotUtilities.Models
 {
     public class ScreenshotProviderPlugin : IScreenshotProviderPlugin
     {
         private readonly MethodInfo _methodInfoCleanUpAsync = null;
+        private readonly MethodInfo _methodInfoGetProviderSettingsView = null;
         private readonly MethodInfo _methodInfoGetScreenshotsAsync = null;
         private readonly MethodInfo _methodInfoGetScreenshotSearchResults = null;
         private readonly MethodInfo _methodInfoGetScreenshotsManualAsync = null;
@@ -38,6 +40,10 @@ namespace ScreenshotUtilities.Models
             _methodInfoGetScreenshotsManualAsync = type.GetMethod("GetScreenshotsManualAsync");
             _methodInfoHandleGameStoppedAsync = type.GetMethod("HandleGameStoppedAsync");
 
+            // Optional: providers whose settings are shown on the Screenshot Utilities settings page.
+            var methodInfoSettingsView = type.GetMethod("GetProviderSettingsView", Type.EmptyTypes);
+            _methodInfoGetProviderSettingsView = typeof(UserControl).IsAssignableFrom(methodInfoSettingsView?.ReturnType) ? methodInfoSettingsView : null;
+
             var propertyInfoIsLocalProvider = type.GetProperty("IsLocalProvider");
 
             if (propertyInfoIsLocalProvider != null)
@@ -60,6 +66,7 @@ namespace ScreenshotUtilities.Models
             }
         }
 
+        public bool HasSettingsView => _methodInfoGetProviderSettingsView != null;
         public Guid Id => _plugin.Id;
         public bool IsLocalProvider { get; set; } = false;
         public string ProviderName { get; set; } = null;
@@ -114,6 +121,14 @@ namespace ScreenshotUtilities.Models
 
             return await resultTask;
         }
+
+        /// <returns>The provider's own settings view model, or null.</returns>
+        public ISettings GetProviderSettings() => HasSettingsView ? _plugin.GetSettings(false) : null;
+
+        /// <returns>The provider's settings view for the Screenshot Utilities settings page, or null.</returns>
+        public UserControl GetProviderSettingsView() => HasSettingsView
+            ? (UserControl)_methodInfoGetProviderSettingsView.Invoke(_plugin, null)
+            : null;
 
         public List<GenericItemOption> GetSearchResults(string searchTerm)
         {

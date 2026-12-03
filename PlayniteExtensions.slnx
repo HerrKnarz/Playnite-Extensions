@@ -39,6 +39,9 @@
     <Project Path="Generic/ScreenshotUtilitiesHG101Provider/ScreenshotUtilitiesHG101Provider.csproj" Id="ea405697-4f87-42f1-8bc4-595b600ec712">
       <BuildType Solution="Deploy|*" Project="Release" />
     </Project>
+    <Project Path="Generic/ScreenshotUtilitiesIGDBProvider/ScreenshotUtilitiesIGDBProvider.csproj" Id="9c3e5a71-4b2d-4f8a-9e61-2d7b5c0a8f13">
+      <BuildType Solution="Deploy|*" Project="Release" />
+    </Project>
     <Project Path="Generic/ScreenshotUtilitiesKLOVProvider/ScreenshotUtilitiesKLOVProvider.csproj" Id="768ea476-83bc-4e0a-bfb4-320a776853a7">
       <BuildType Solution="Deploy|*" Project="Release" />
     </Project>
