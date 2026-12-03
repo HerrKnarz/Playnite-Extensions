@@ -111,7 +111,12 @@
     <Compile Include="..\..\KNARZhelper\KNARZhelper\WebCommon\WebHelperAgility.cs">
       <Link>Shared\WebCommon\WebHelperAgility.cs</Link>
     </Compile>
+    <Compile Include="ArcadeDatabaseMedia.cs" />
     <Compile Include="ScreenshotUtilitiesArcadeDatabaseProvider.cs" />
+    <Compile Include="ScreenshotUtilitiesArcadeDatabaseProviderSettings.cs" />
+    <Compile Include="ScreenshotUtilitiesArcadeDatabaseProviderSettingsView.xaml.cs">
+      <DependentUpon>ScreenshotUtilitiesArcadeDatabaseProviderSettingsView.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
@@ -129,6 +134,10 @@
     <Page Include="App.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
+    </Page>
+    <Page Include="ScreenshotUtilitiesArcadeDatabaseProviderSettingsView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
     </Page>
   </ItemGroup>
   <ItemGroup>

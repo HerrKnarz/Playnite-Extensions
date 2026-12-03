@@ -14,6 +14,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
+using System.Windows.Controls;
 
 namespace ScreenshotUtilitiesArcadeDatabaseProvider
 {
@@ -29,6 +30,7 @@ namespace ScreenshotUtilitiesArcadeDatabaseProvider
 
         public ScreenshotUtilitiesArcadeDatabaseProvider(IPlayniteAPI api) : base(api)
         {
+            Settings = new ScreenshotUtilitiesArcadeDatabaseProviderSettingsViewModel(this);
             Properties = new GenericPluginProperties
             {
                 HasSettings = false
@@ -40,6 +42,14 @@ namespace ScreenshotUtilitiesArcadeDatabaseProvider
         public string ProviderName { get; set; } = _websiteName;
         public bool SupportsAutomaticScreenshots { get; set; } = true;
         public bool SupportsScreenshotSearch { get; set; } = true;
+        private ScreenshotUtilitiesArcadeDatabaseProviderSettingsViewModel Settings { get; set; }
+
+        public override ISettings GetSettings(bool firstRunSettings) => Settings;
+
+        // No own settings page: Screenshot Utilities shows GetProviderSettingsView on its provider page.
+        public override UserControl GetSettingsView(bool firstRunSettings) => null;
+
+        public UserControl GetProviderSettingsView() => new ScreenshotUtilitiesArcadeDatabaseProviderSettingsView { DataContext = Settings };
 
         public async Task<bool> CleanUpAsync(Game game) => await ScreenshotHelper.DeleteOrphanedJsonFiles(game.Id, Id);
 
@@ -196,29 +206,20 @@ namespace ScreenshotUtilitiesArcadeDatabaseProvider
                 {
                     var imageUrl = node.SelectSingleNode("./div/img").GetAttributeValue("data-custom-src_full", "");
                     var name = node.SelectSingleNode("./span").InnerText;
-                    var mediaType = MediaType.Screenshot;
-
-                    mediaType = name.Contains("Artwork") ? MediaType.Artwork
-                        : name.Contains("Boss") ? MediaType.Screenshot
-                        : name.Contains("Cabinet") ? MediaType.ArcadeCabinet
-                        : name.Contains("CPO") ? MediaType.ArcadeControlPanel
-                        : name.Contains("Decal") ? MediaType.Decal
-                        : name.Equals("End") ? MediaType.Screenshot
-                        : name.Contains("Flyer") ? MediaType.Advertisement
-                        : name.Contains("Game") ? MediaType.Screenshot
-                        : name.Contains("How To") ? MediaType.ArcadeControlsInfo
-                        : name.Contains("Logo") ? MediaType.Screenshot
-                        : name.Contains("Manual") ? MediaType.Manual
-                        : name.Contains("Marquee") ? MediaType.ArcadeMarquee
-                        : name.Contains("PCB") ? MediaType.ArcadeCircuit
-                        : name.Contains("Score") ? MediaType.Screenshot
-                        : name.Contains("Select") ? MediaType.Screenshot
-                        : name.Contains("Title") ? MediaType.Screenshot
-                        : name.Contains("Versus") ? MediaType.Screenshot
-                        : name.Contains("Warning") ? MediaType.Screenshot
-                        : MediaType.Unknown;
+                    var (mediaType, category) = ArcadeDatabaseMedia.Classify(imageUrl);
 
                     var screenshot = _screenshotGroup.Screenshots.FirstOrDefault(es => es.Path.Equals(imageUrl));
+
+                    // Switched-off kinds are also dropped from earlier fetches.
+                    if (!Settings.Settings.Loads(category))
+                    {
+                        if (screenshot != default)
+                        {
+                            _screenshotGroup.Screenshots.Remove(screenshot);
+                        }
+
+                        continue;
+                    }
 
                     if (screenshot == default)
                     {
