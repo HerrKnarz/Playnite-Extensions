@@ -27,7 +27,7 @@ namespace ScreenshotUtilitiesIGDBProvider
     /// Sends Apicalypse queries to the IGDB games endpoint with a cached Twitch app access token.
     /// Throws on every failure and never logs.
     /// </summary>
-    internal sealed class IgdbClient
+    internal sealed class IgdbClient : IDisposable
     {
         private static readonly Uri GamesUri = new Uri("https://api.igdb.com/v4/games");
         private static readonly TimeSpan MaxTokenLifetime = TimeSpan.FromDays(365);
@@ -64,6 +64,8 @@ namespace ScreenshotUtilitiesIGDBProvider
             get => _http.Timeout;
             set => _http.Timeout = value;
         }
+
+        public void Dispose() => _http.Dispose();
 
         public async Task<List<IgdbGame>> QueryGamesAsync(string apicalypseBody, CancellationToken cancellationToken)
         {

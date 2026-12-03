@@ -168,7 +168,7 @@
                                        Style="{StaticResource SettingsDescription}"
                                        Margin="0, 0, 0, 15" />
 
-                            <ContentControl Content="{Binding ProviderSettingsView}"
+                            <ContentControl Content="{Binding DataContext.SelectedProviderSettingsView, ElementName=LbProviderSettings}"
                                             Focusable="False" />
                         </StackPanel>
                     </DockPanel>

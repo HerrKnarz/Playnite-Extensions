@@ -1,4 +1,4 @@
-using KNARZhelper;
+﻿using KNARZhelper;
 using KNARZhelper.MetadataCommon;
 using KNARZhelper.MetadataCommon.DatabaseObjectTypes;
 using KNARZhelper.MetadataCommon.Enum;
@@ -11,12 +11,15 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Linq;
+using System.Windows.Controls;
 
 namespace ScreenshotUtilities
 {
     public class ScreenshotUtilitiesSettingsViewModel : ObservableObject, ISettings
     {
         private readonly ScreenshotUtilities plugin;
+        private List<KeyValuePair<ScreenshotProviderPlugin, ISettings>> providerSettings = new List<KeyValuePair<ScreenshotProviderPlugin, ISettings>>();
+        private Dictionary<string, UserControl> providerSettingsViews = new Dictionary<string, UserControl>();
         private object selectedProviderSetting;
         private Settings settings;
 
@@ -52,8 +55,20 @@ namespace ScreenshotUtilities
         public object SelectedProviderSetting
         {
             get => selectedProviderSetting;
-            set => SetValue(ref selectedProviderSetting, value);
+            set
+            {
+                SetValue(ref selectedProviderSetting, value);
+                OnPropertyChanged(nameof(SelectedProviderSettingsView));
+            }
         }
+
+        /// <summary>
+        /// The selected provider's own settings view, looked up by provider name, so it doesn't
+        /// depend on which settings instance the list shows; null if it has none.
+        /// </summary>
+        public UserControl SelectedProviderSettingsView
+            => selectedProviderSetting is KeyValuePair<string, ProviderSettings> selected
+                && providerSettingsViews.TryGetValue(selected.Key, out var view) ? view : null;
 
         public Settings Settings
         {
@@ -77,7 +92,21 @@ namespace ScreenshotUtilities
                 ScreenshotActions.InitializeProviders(plugin);
             }
 
-            ForEachProviderSettings(plugin.ScreenshotProviders, s => s.BeginEdit(), nameof(BeginEdit));
+            // Captured once, so every later call reaches the object the view is bound to.
+            providerSettings = CaptureProviderSettings(plugin.ScreenshotProviders);
+            providerSettingsViews = new Dictionary<string, UserControl>();
+
+            foreach (var captured in providerSettings)
+            {
+                var view = CreateProviderSettingsView(captured.Key);
+
+                if (view != null)
+                {
+                    providerSettingsViews[captured.Key.ProviderName] = view;
+                }
+            }
+
+            ForEachProviderSettings(providerSettings, s => s.BeginEdit(), nameof(BeginEdit));
 
             if (Settings.ProviderSettings.Count == 0)
             {
@@ -85,7 +114,6 @@ namespace ScreenshotUtilities
             }
 
             Settings.ProviderSettings.ForEach(ps => ps.Value.IsLocal = plugin.ScreenshotProviders.Any(sp => sp.ProviderName == ps.Key && sp.IsLocalProvider));
-            Settings.ProviderSettings.ForEach(ps => ps.Value.ProviderSettingsView = CreateProviderSettingsView(ps.Key));
 
             Settings.ProviderSettings = Settings.ProviderSettings.OrderBy(p => p.Value.SortOrder).ThenBy(p => p.Key).ToDictionary(p => p.Key, p => p.Value);
 
@@ -97,14 +125,14 @@ namespace ScreenshotUtilities
             // Code executed when user decides to cancel any changes made since BeginEdit was
             // called.
             Settings = EditingClone;
-            ForEachProviderSettings(plugin.ScreenshotProviders, s => s.CancelEdit(), nameof(CancelEdit));
+            ForEachProviderSettings(providerSettings, s => s.CancelEdit(), nameof(CancelEdit));
         }
 
         public void EndEdit()
         {
             // Code executed when user decides to confirm changes made since BeginEdit was called.
             plugin.SavePluginSettings(Settings);
-            ForEachProviderSettings(plugin.ScreenshotProviders, s => s.EndEdit(), nameof(EndEdit));
+            ForEachProviderSettings(providerSettings, s => s.EndEdit(), nameof(EndEdit));
         }
 
         public void SelectMetadata(FieldType type)
@@ -158,39 +186,65 @@ namespace ScreenshotUtilities
             // Executed before EndEdit is called and EndEdit is not called if false is returned.
             // List of errors is presented to user if verification fails.
             errors = new List<string>();
-            return VerifyProviderSettings(plugin.ScreenshotProviders, errors);
+            return VerifyProviderSettings(providerSettings, errors);
         }
 
-        /// <summary>
-        /// Runs an edit call on the settings of every provider whose view is shown on this page.
-        /// Each provider is isolated: a failure is logged and the others still get the call.
-        /// </summary>
-        private static void ForEachProviderSettings(IEnumerable<ScreenshotProviderPlugin> providers, Action<ISettings> action, string actionName)
+        /// <returns>
+        /// The settings of every provider with a view, fetched once; providers without settings are
+        /// left out with a warning.
+        /// </returns>
+        private static List<KeyValuePair<ScreenshotProviderPlugin, ISettings>> CaptureProviderSettings(IEnumerable<ScreenshotProviderPlugin> providers)
         {
+            var result = new List<KeyValuePair<ScreenshotProviderPlugin, ISettings>>();
+
             foreach (var provider in providers.Where(p => p.HasSettingsView))
             {
                 try
                 {
                     var providerSettings = provider.GetProviderSettings();
 
-                    if (providerSettings != null)
+                    if (providerSettings == null)
                     {
-                        action(providerSettings);
+                        Log.Info($"Provider {provider.ProviderName} has a settings view but no settings, so the view isn't shown.");
+                        continue;
                     }
+
+                    result.Add(new KeyValuePair<ScreenshotProviderPlugin, ISettings>(provider, providerSettings));
                 }
                 catch (Exception ex)
                 {
-                    Log.Error(ex, $"{actionName} failed for the settings of provider {provider.ProviderName}");
+                    Log.Error(ex, $"Couldn't get the settings of provider {provider.ProviderName}");
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Runs an edit call on the captured settings of every provider shown on this page.
+        /// Each provider is isolated: a failure is logged and the others still get the call.
+        /// </summary>
+        private static void ForEachProviderSettings(IEnumerable<KeyValuePair<ScreenshotProviderPlugin, ISettings>> providerSettings, Action<ISettings> action, string actionName)
+        {
+            foreach (var captured in providerSettings)
+            {
+                try
+                {
+                    action(captured.Value);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(ex, $"{actionName} failed for the settings of provider {captured.Key.ProviderName}");
                 }
             }
         }
 
         /// <returns>False if any provider's settings are invalid; their errors are added to <paramref name="errors"/>.</returns>
-        private static bool VerifyProviderSettings(IEnumerable<ScreenshotProviderPlugin> providers, List<string> errors)
+        private static bool VerifyProviderSettings(IEnumerable<KeyValuePair<ScreenshotProviderPlugin, ISettings>> providerSettings, List<string> errors)
         {
             var valid = true;
 
-            ForEachProviderSettings(providers, s =>
+            ForEachProviderSettings(providerSettings, s =>
             {
                 if (!s.VerifySettings(out var providerErrors))
                 {
@@ -202,17 +256,15 @@ namespace ScreenshotUtilities
             return valid;
         }
 
-        private System.Windows.Controls.UserControl CreateProviderSettingsView(string providerName)
+        private static UserControl CreateProviderSettingsView(ScreenshotProviderPlugin provider)
         {
-            var provider = plugin.ScreenshotProviders.FirstOrDefault(sp => sp.ProviderName == providerName && sp.HasSettingsView);
-
             try
             {
-                return provider?.GetProviderSettingsView();
+                return provider.GetProviderSettingsView();
             }
             catch (Exception ex)
             {
-                Log.Error(ex, $"Couldn't create the settings view of provider {providerName}");
+                Log.Error(ex, $"Couldn't create the settings view of provider {provider.ProviderName}");
                 return null;
             }
         }
