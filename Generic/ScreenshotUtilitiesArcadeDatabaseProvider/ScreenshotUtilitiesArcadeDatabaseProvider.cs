@@ -53,6 +53,54 @@ namespace ScreenshotUtilitiesArcadeDatabaseProvider
 
         public async Task<bool> CleanUpAsync(Game game) => await ScreenshotHelper.DeleteOrphanedJsonFiles(game.Id, Id);
 
+        /// <summary>
+        /// Applies a changed media choice to every saved group: switched-off kinds are removed, and
+        /// the next load fetches again, so switched-on kinds don't wait for the refresh interval.
+        /// </summary>
+        internal void ApplyMediaChoiceToSavedGroups(Func<ArcadeDatabaseCategory, bool> loads)
+        {
+            try
+            {
+                var basePath = ScreenshotHelper.IsScreenshotUtilitiesInstalled ? ScreenshotHelper.GetDownloadPath(createDir: false) : null;
+
+                if (basePath is null || !basePath.Exists)
+                {
+                    return;
+                }
+
+                foreach (var file in basePath.EnumerateDirectories()
+                    .Select(gameFolder => new DirectoryInfo(Path.Combine(gameFolder.FullName, Id.ToString())))
+                    .Where(providerFolder => providerFolder.Exists)
+                    .SelectMany(providerFolder => providerFolder.EnumerateFiles("*.json")))
+                {
+                    try
+                    {
+                        var screenshotGroup = ScreenshotGroup.CreateFromFile(file);
+
+                        if (screenshotGroup == null)
+                        {
+                            continue;
+                        }
+
+                        ArcadeDatabaseMedia.RemoveSwitchedOff(screenshotGroup.Screenshots, loads);
+                        // Setting LastUpdate clears IgnoreGame when items remain; the user's choice must survive.
+                        var ignoreGame = screenshotGroup.IgnoreGame;
+                        screenshotGroup.LastUpdate = DateTime.MinValue;
+                        screenshotGroup.IgnoreGame = ignoreGame;
+                        screenshotGroup.Save();
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error(ex, $"Couldn't apply the media choice to {file.FullName}");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Couldn't apply the media choice to the saved Arcade Database media");
+            }
+        }
+
         public async Task<bool> FetchScreenshotsAsync(Game game, int daysSinceLastUpdate, bool forceUpdate, string romName = default)
         {
             try
@@ -181,7 +229,8 @@ namespace ScreenshotUtilitiesArcadeDatabaseProvider
         {
             var url = $"{_pageUrl}{_screenshotGroup.GameIdentifier}";
 
-            var updated = false;
+            // Switched-off kinds are dropped from earlier fetches, even if the page fails.
+            var updated = ArcadeDatabaseMedia.RemoveSwitchedOff(_screenshotGroup.Screenshots, Settings.Settings.Loads);
 
             try
             {
@@ -189,7 +238,7 @@ namespace ScreenshotUtilitiesArcadeDatabaseProvider
 
                 if (urlLoadResult.StatusCode != HttpStatusCode.OK || urlLoadResult.PageText.IsNullOrEmpty())
                 {
-                    return false;
+                    return updated;
                 }
 
                 var document = new HtmlDocument();
@@ -199,7 +248,7 @@ namespace ScreenshotUtilitiesArcadeDatabaseProvider
 
                 if (htmlNodes == null || (htmlNodes.Count == 0))
                 {
-                    return false;
+                    return updated;
                 }
 
                 foreach (var node in htmlNodes.Where(n => n.SelectSingleNode("./div/img") != null))
@@ -208,18 +257,12 @@ namespace ScreenshotUtilitiesArcadeDatabaseProvider
                     var name = node.SelectSingleNode("./span").InnerText;
                     var (mediaType, category) = ArcadeDatabaseMedia.Classify(imageUrl);
 
-                    var screenshot = _screenshotGroup.Screenshots.FirstOrDefault(es => es.Path.Equals(imageUrl));
-
-                    // Switched-off kinds are also dropped from earlier fetches.
                     if (!Settings.Settings.Loads(category))
                     {
-                        if (screenshot != default)
-                        {
-                            _screenshotGroup.Screenshots.Remove(screenshot);
-                        }
-
                         continue;
                     }
+
+                    var screenshot = _screenshotGroup.Screenshots.FirstOrDefault(es => string.Equals(es.Path, imageUrl, StringComparison.Ordinal));
 
                     if (screenshot == default)
                     {

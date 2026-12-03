@@ -34,8 +34,8 @@ namespace ScreenshotUtilitiesArcadeDatabaseProvider
                 { "ends", (MediaType.Screenshot, ArcadeDatabaseCategory.Screenshots) },
                 { "gameovers", (MediaType.Screenshot, ArcadeDatabaseCategory.Screenshots) },
                 { "scores", (MediaType.Screenshot, ArcadeDatabaseCategory.Screenshots) },
-                { "warnings", (MediaType.Screenshot, ArcadeDatabaseCategory.Excluded) },
-                { "logos", (MediaType.Screenshot, ArcadeDatabaseCategory.Excluded) },
+                { "warnings", (MediaType.Unknown, ArcadeDatabaseCategory.Excluded) },
+                { "logos", (MediaType.Logo, ArcadeDatabaseCategory.Excluded) },
                 { "howtos", (MediaType.ArcadeControlsInfo, ArcadeDatabaseCategory.Screenshots) },
                 { "cabinets", (MediaType.ArcadeCabinet, ArcadeDatabaseCategory.Cabinet) },
                 { "cpanels", (MediaType.ArcadeControlPanel, ArcadeDatabaseCategory.Cabinet) },
@@ -56,6 +56,27 @@ namespace ScreenshotUtilitiesArcadeDatabaseProvider
             return match.Success && _folders.TryGetValue(match.Groups[1].Value, out var result)
                 ? result
                 : (MediaType.Unknown, ArcadeDatabaseCategory.Other);
+        }
+
+        /// <summary>
+        /// Removes every item whose kind is switched off, by its path alone, so items no longer on
+        /// the page or with a changed URL go too.
+        /// </summary>
+        /// <returns>True if anything was removed.</returns>
+        public static bool RemoveSwitchedOff(IList<Screenshot> screenshots, Func<ArcadeDatabaseCategory, bool> loads)
+        {
+            var removed = false;
+
+            for (var i = screenshots.Count - 1; i >= 0; i--)
+            {
+                if (!loads(Classify(screenshots[i].Path).Category))
+                {
+                    screenshots.RemoveAt(i);
+                    removed = true;
+                }
+            }
+
+            return removed;
         }
     }
 }

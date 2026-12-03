@@ -1,6 +1,8 @@
 using Playnite.SDK;
 using Playnite.SDK.Data;
+using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace ScreenshotUtilitiesArcadeDatabaseProvider
 {
@@ -18,8 +20,8 @@ namespace ScreenshotUtilitiesArcadeDatabaseProvider
                 case ArcadeDatabaseCategory.Screenshots: return LoadScreenshots;
                 case ArcadeDatabaseCategory.Cabinet: return LoadCabinet;
                 case ArcadeDatabaseCategory.CircuitBoards: return LoadCircuitBoards;
-                case ArcadeDatabaseCategory.Excluded: return false;
-                default: return LoadOther;
+                case ArcadeDatabaseCategory.Other: return LoadOther;
+                default: return false;
             }
         }
     }
@@ -50,7 +52,20 @@ namespace ScreenshotUtilitiesArcadeDatabaseProvider
 
         public void CancelEdit() => Settings = _editingClone;
 
-        public void EndEdit() => _plugin.SavePluginSettings(Settings);
+        public void EndEdit()
+        {
+            _plugin.SavePluginSettings(Settings);
+
+            if (_editingClone != null
+                && (_editingClone.LoadScreenshots != Settings.LoadScreenshots
+                    || _editingClone.LoadCabinet != Settings.LoadCabinet
+                    || _editingClone.LoadCircuitBoards != Settings.LoadCircuitBoards
+                    || _editingClone.LoadOther != Settings.LoadOther))
+            {
+                Func<ArcadeDatabaseCategory, bool> loads = Settings.Loads;
+                Task.Run(() => _plugin.ApplyMediaChoiceToSavedGroups(loads));
+            }
+        }
 
         public bool VerifySettings(out List<string> errors)
         {

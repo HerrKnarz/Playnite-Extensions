@@ -123,9 +123,13 @@ namespace ScreenshotUtilities.Models
         }
 
         /// <returns>The provider's own settings view model, or null.</returns>
-        public ISettings GetProviderSettings() => HasSettingsView ? _plugin.GetSettings(false) : null;
+        public ISettings GetProviderSettings() => _plugin.GetSettings(false);
 
-        /// <returns>The provider's settings view for the Screenshot Utilities settings page, or null.</returns>
+        /// <returns>
+        /// The provider's settings view for the Screenshot Utilities settings page, or null. The view
+        /// must be bound to the same object the provider's GetSettings(false) returns, because that
+        /// object gets the edit calls.
+        /// </returns>
         public UserControl GetProviderSettingsView() => HasSettingsView
             ? (UserControl)_methodInfoGetProviderSettingsView.Invoke(_plugin, null)
             : null;
