@@ -165,7 +165,11 @@
                                       Margin="0, 0, 0, 5"
                                       Content="{DynamicResource LOCScreenshotUtilitiesSettingsAlwaysCreateThumbnails}" />
                             <TextBlock Text="{Binding ThumbnailDescription}"
-                                       Style="{StaticResource SettingsDescription}" />
+                                       Style="{StaticResource SettingsDescription}"
+                                       Margin="0, 0, 0, 15" />
+
+                            <ContentControl Content="{Binding ProviderSettingsView}"
+                                            Focusable="False" />
                         </StackPanel>
                     </DockPanel>
                 </DockPanel>

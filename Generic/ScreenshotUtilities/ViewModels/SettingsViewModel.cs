@@ -1,4 +1,4 @@
-﻿using KNARZhelper;
+using KNARZhelper;
 using KNARZhelper.MetadataCommon;
 using KNARZhelper.MetadataCommon.DatabaseObjectTypes;
 using KNARZhelper.MetadataCommon.Enum;
@@ -6,6 +6,7 @@ using KNARZhelper.MetadataCommon.ViewModels;
 using Playnite.SDK;
 using Playnite.SDK.Data;
 using ScreenshotUtilities.Models;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -76,27 +77,35 @@ namespace ScreenshotUtilities
                 ScreenshotActions.InitializeProviders(plugin);
             }
 
+            ForEachProviderSettings(plugin.ScreenshotProviders, s => s.BeginEdit(), nameof(BeginEdit));
+
             if (Settings.ProviderSettings.Count == 0)
             {
                 return;
             }
 
             Settings.ProviderSettings.ForEach(ps => ps.Value.IsLocal = plugin.ScreenshotProviders.Any(sp => sp.ProviderName == ps.Key && sp.IsLocalProvider));
+            Settings.ProviderSettings.ForEach(ps => ps.Value.ProviderSettingsView = CreateProviderSettingsView(ps.Key));
 
             Settings.ProviderSettings = Settings.ProviderSettings.OrderBy(p => p.Value.SortOrder).ThenBy(p => p.Key).ToDictionary(p => p.Key, p => p.Value);
 
             SelectedProviderSetting = Settings.ProviderSettings.First();
         }
 
-        public void CancelEdit() =>
+        public void CancelEdit()
+        {
             // Code executed when user decides to cancel any changes made since BeginEdit was
-            // called. This method should revert any changes made to Option1 and Option2.
+            // called.
             Settings = EditingClone;
+            ForEachProviderSettings(plugin.ScreenshotProviders, s => s.CancelEdit(), nameof(CancelEdit));
+        }
 
-        public void EndEdit() =>
+        public void EndEdit()
+        {
             // Code executed when user decides to confirm changes made since BeginEdit was called.
-            // This method should save settings made to Option1 and Option2.
             plugin.SavePluginSettings(Settings);
+            ForEachProviderSettings(plugin.ScreenshotProviders, s => s.EndEdit(), nameof(EndEdit));
+        }
 
         public void SelectMetadata(FieldType type)
         {
@@ -146,11 +155,66 @@ namespace ScreenshotUtilities
 
         public bool VerifySettings(out List<string> errors)
         {
-            // Code execute when user decides to confirm changes made since BeginEdit was called.
             // Executed before EndEdit is called and EndEdit is not called if false is returned.
             // List of errors is presented to user if verification fails.
             errors = new List<string>();
-            return true;
+            return VerifyProviderSettings(plugin.ScreenshotProviders, errors);
+        }
+
+        /// <summary>
+        /// Runs an edit call on the settings of every provider whose view is shown on this page.
+        /// Each provider is isolated: a failure is logged and the others still get the call.
+        /// </summary>
+        private static void ForEachProviderSettings(IEnumerable<ScreenshotProviderPlugin> providers, Action<ISettings> action, string actionName)
+        {
+            foreach (var provider in providers.Where(p => p.HasSettingsView))
+            {
+                try
+                {
+                    var providerSettings = provider.GetProviderSettings();
+
+                    if (providerSettings != null)
+                    {
+                        action(providerSettings);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(ex, $"{actionName} failed for the settings of provider {provider.ProviderName}");
+                }
+            }
+        }
+
+        /// <returns>False if any provider's settings are invalid; their errors are added to <paramref name="errors"/>.</returns>
+        private static bool VerifyProviderSettings(IEnumerable<ScreenshotProviderPlugin> providers, List<string> errors)
+        {
+            var valid = true;
+
+            ForEachProviderSettings(providers, s =>
+            {
+                if (!s.VerifySettings(out var providerErrors))
+                {
+                    valid = false;
+                    errors.AddRange(providerErrors ?? new List<string>());
+                }
+            }, nameof(VerifySettings));
+
+            return valid;
+        }
+
+        private System.Windows.Controls.UserControl CreateProviderSettingsView(string providerName)
+        {
+            var provider = plugin.ScreenshotProviders.FirstOrDefault(sp => sp.ProviderName == providerName && sp.HasSettingsView);
+
+            try
+            {
+                return provider?.GetProviderSettingsView();
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, $"Couldn't create the settings view of provider {providerName}");
+                return null;
+            }
         }
     }
 }
