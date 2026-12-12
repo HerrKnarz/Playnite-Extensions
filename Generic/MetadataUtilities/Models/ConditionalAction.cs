@@ -102,9 +102,9 @@ namespace MetadataUtilities.Models
         [DontSerialize]
         public string TypeString => Type.GetEnumDisplayName();
 
-        public bool CheckAndExecute(Game game, bool isManual = false) => Execute(game, (isManual && IgnoreConditionOnManual) || CheckConditions(game));
+        public bool CheckAndExecute(Game game, bool isManual = false, ImageInfoCache imageInfoCache = null) => Execute(game, (isManual && IgnoreConditionOnManual) || CheckConditions(game, imageInfoCache));
 
-        public bool CheckConditions(Game game)
+        public bool CheckConditions(Game game, ImageInfoCache imageInfoCache)
         {
             if (Conditions.Count == 0)
             {
@@ -114,19 +114,19 @@ namespace MetadataUtilities.Models
             switch (Type)
             {
                 case LogicType.And:
-                    return Conditions.All(x => x.IsTrue(game));
+                    return Conditions.All(x => x.IsTrue(game, imageInfoCache));
 
                 case LogicType.Or:
-                    return Conditions.Any(x => x.IsTrue(game));
+                    return Conditions.Any(x => x.IsTrue(game, imageInfoCache));
 
                 case LogicType.Nand:
-                    return !Conditions.All(x => x.IsTrue(game));
+                    return !Conditions.All(x => x.IsTrue(game, imageInfoCache));
 
                 case LogicType.Nor:
-                    return !Conditions.Any(x => x.IsTrue(game));
+                    return !Conditions.Any(x => x.IsTrue(game, imageInfoCache));
 
                 case LogicType.Two:
-                    return Conditions.Count(x => x.IsTrue(game)) > 1;
+                    return Conditions.Count(x => x.IsTrue(game, imageInfoCache)) > 1;
 
                 default:
                     throw new ArgumentOutOfRangeException();

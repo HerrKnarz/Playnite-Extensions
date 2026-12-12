@@ -28,6 +28,8 @@ namespace MetadataUtilities.Actions
 
         public override bool Execute(GameExMeta game, ActionModifierType actionModifier = ActionModifierType.None, object item = null, bool isBulkAction = true)
         {
+            var imageInfoCache = new ImageInfoCache();
+
             if (!base.Execute(game, actionModifier, item, isBulkAction))
             {
                 return false;
@@ -49,7 +51,7 @@ namespace MetadataUtilities.Actions
                 .Where(x =>
                     actionModifier == ActionModifierType.IsManual || (x.Enabled && x.ExecuteOnNewBeforeMetadata == (actionModifier != ActionModifierType.IsAfterMetadata)))
                 .Aggregate(false, (current, conditionalAction) =>
-                    current | conditionalAction.CheckAndExecute(game.Game, actionModifier == ActionModifierType.IsManual));
+                    current | conditionalAction.CheckAndExecute(game.Game, actionModifier == ActionModifierType.IsManual, imageInfoCache));
 
             if (Settings.WriteDebugLog)
             {
@@ -122,7 +124,6 @@ namespace MetadataUtilities.Actions
             }
 
             return true;
-
         }
     }
 }

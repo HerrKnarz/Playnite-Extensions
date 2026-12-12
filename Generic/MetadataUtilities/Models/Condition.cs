@@ -6,6 +6,7 @@ using Playnite.SDK;
 using Playnite.SDK.Data;
 using Playnite.SDK.Models;
 using System;
+using System.Drawing;
 using System.Linq;
 
 namespace MetadataUtilities.Models
@@ -111,7 +112,7 @@ namespace MetadataUtilities.Models
             set => SetValue(ref _ulongValue, value);
         }
 
-        public bool IsTrue(Game game)
+        public bool IsTrue(Game game, ImageInfoCache imageInfoCache)
         {
             var result = false;
 
@@ -148,7 +149,7 @@ namespace MetadataUtilities.Models
                         break;
 
                     case ItemValueType.Media:
-                        result = IsTrueMedia(game);
+                        result = IsTrueMedia(game, imageInfoCache);
                         break;
 
                     case ItemValueType.ItemList:
@@ -316,11 +317,16 @@ namespace MetadataUtilities.Models
             }
         }
 
-        private bool IsTrueMedia(Game game)
+        private bool IsTrueMedia(Game game, ImageInfoCache imageInfoCache)
         {
             if (!(TypeManager is IImageType imageType))
             {
                 return false;
+            }
+
+            if (!imageInfoCache.ContainsKey(TypeManager.Type))
+            {
+                imageInfoCache.Add(TypeManager.Type, new ImageInfo(imageType.GetFile(game)));
             }
 
             var isIntValue = ConditionPropertyType.IsOneOf(ConditionPropertyType.FileSize, ConditionPropertyType.Width, ConditionPropertyType.Height);
@@ -331,25 +337,35 @@ namespace MetadataUtilities.Models
             var aspectRatioToCompare = 0.0;
             var aspectRatioCondition = 0.0;
 
-            if (isIntValue)
+            if (isIntValue && !(TypeManager is IClearAbleType emptyType && emptyType.FieldInGameIsEmpty(game)) && imageInfoCache[TypeManager.Type].Exists)
             {
-                if (TypeManager is IClearAbleType emptyType && emptyType.FieldInGameIsEmpty(game))
-                {
-                    return false;
-                }
-
                 switch (ConditionPropertyType)
                 {
                     case ConditionPropertyType.FileSize:
-                        intValueToCompare = imageType.GetFileSizeInBytes(game) / 1024;
+                        if (imageInfoCache[TypeManager.Type].FileSize == 0)
+                        {
+                            imageInfoCache[TypeManager.Type].FileSize = imageType.GetFileSizeInBytes(game) / 1024;
+                        }
+
+                        intValueToCompare = imageInfoCache[TypeManager.Type].FileSize;
                         break;
 
                     case ConditionPropertyType.Width:
-                        intValueToCompare = imageType.GetImageSize(game).Width;
+                        if (imageInfoCache[TypeManager.Type].ImageSize == Size.Empty)
+                        {
+                            imageInfoCache[TypeManager.Type].ImageSize = imageType.GetImageSize(game);
+                        }
+
+                        intValueToCompare = imageInfoCache[TypeManager.Type].ImageSize.Width;
                         break;
 
                     case ConditionPropertyType.Height:
-                        intValueToCompare = imageType.GetImageSize(game).Height;
+                        if (imageInfoCache[TypeManager.Type].ImageSize == Size.Empty)
+                        {
+                            imageInfoCache[TypeManager.Type].ImageSize = imageType.GetImageSize(game);
+                        }
+
+                        intValueToCompare = imageInfoCache[TypeManager.Type].ImageSize.Height;
                         break;
 
                     default:
@@ -357,19 +373,29 @@ namespace MetadataUtilities.Models
                 }
             }
 
-            if (isStringValue)
+            if (isStringValue && imageInfoCache[TypeManager.Type].Exists)
             {
                 if (ConditionPropertyType == ConditionPropertyType.AspectRatio)
                 {
+                    if (imageInfoCache[TypeManager.Type].ImageSize == Size.Empty)
+                    {
+                        imageInfoCache[TypeManager.Type].ImageSize = imageType.GetImageSize(game);
+                    }
+
                     aspectRatioCondition = StringValue.Split(':').Select(double.Parse).Aggregate((x, y) => x / y);
 
-                    var imageSize = imageType.GetImageSize(game);
+                    var imageSize = imageInfoCache[TypeManager.Type].ImageSize;
 
                     aspectRatioToCompare = imageSize.Width / (double)imageSize.Height;
                 }
                 else if (ConditionPropertyType == ConditionPropertyType.Extension)
                 {
-                    stringValueToCompare = imageType.GetExtension(game);
+                    if (imageInfoCache[TypeManager.Type].Extension == string.Empty)
+                    {
+                        imageInfoCache[TypeManager.Type].Extension = imageType.GetExtension(game);
+                    }
+
+                    stringValueToCompare = imageInfoCache[TypeManager.Type].Extension;
                 }
             }
 
@@ -430,10 +456,10 @@ namespace MetadataUtilities.Models
                     return false;
 
                 case ComparatorType.IsEmpty:
-                    return TypeManager is IClearAbleType emptyType && emptyType.FieldInGameIsEmpty(game);
+                    return TypeManager is IClearAbleType isEmptyType && isEmptyType.FieldInGameIsEmpty(game);
 
                 case ComparatorType.IsNotEmpty:
-                    return TypeManager is IClearAbleType notEmptyType && !notEmptyType.FieldInGameIsEmpty(game);
+                    return TypeManager is IClearAbleType isNotEmptyType && !isNotEmptyType.FieldInGameIsEmpty(game);
 
                 default:
                     return false;

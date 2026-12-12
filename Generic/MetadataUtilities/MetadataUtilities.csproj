@@ -335,6 +335,7 @@
     <Compile Include="Models\CopyDataSet.cs" />
     <Compile Include="Models\CopyField.cs" />
     <Compile Include="Models\FilterType.cs" />
+    <Compile Include="Models\ImageInfoCache.cs" />
     <Compile Include="Models\ItemList.cs" />
     <Compile Include="Enums\LogicType.cs" />
     <Compile Include="Models\MergeRule.cs" />
