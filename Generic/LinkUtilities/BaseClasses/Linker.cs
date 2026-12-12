@@ -15,8 +15,6 @@ using System.Linq;
 using System.Net;
 using System.Threading;
 
-// ReSharper disable VirtualMemberCallInConstructor
-
 namespace LinkUtilities.BaseClasses
 {
     /// <summary>
