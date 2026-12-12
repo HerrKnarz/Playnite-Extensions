@@ -161,7 +161,7 @@ namespace LinkUtilities.Linker.Libraries
 
             if (AddWorkshopLink)
             {
-                CheckForContent = "workshop_home_content";
+                CheckForContent = "<title>The Steam Workshop for ";
                 AllowedCallbackUrls.Add(string.Format(_urlCommunity, gameId));
                 try
                 {
