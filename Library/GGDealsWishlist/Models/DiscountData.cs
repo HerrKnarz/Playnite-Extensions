@@ -10,6 +10,7 @@ namespace GGDealsWishlist.Models
     /// </summary>
     public class DiscountData : ObservableObject
     {
+        private string _availabilityNote;
         private bool _available = true;
         private double _discount;
         private string _discountCode;
@@ -22,6 +23,21 @@ namespace GGDealsWishlist.Models
         private string _regularPriceString;
         private string _shopLink;
         private string _shopName;
+
+        /// <summary>
+        /// Note about the availability of the game.
+        /// </summary>
+        public string AvailabilityNote
+        {
+            get => _availabilityNote;
+            set => SetValue(ref _availabilityNote, value);
+        }
+
+        /// <summary>
+        /// Visibility of the availability note. If the game is not available, it will be visible;
+        /// otherwise, it will be collapsed.
+        /// </summary>
+        public Visibility AvailabilityNoteVisibility => Available ? Visibility.Collapsed : Visibility.Visible;
 
         /// <summary>
         /// Indicates whether the game is available for purchase.

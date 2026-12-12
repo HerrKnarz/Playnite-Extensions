@@ -264,6 +264,12 @@
                                             HorizontalAlignment="Right">
                                     <TextBlock Margin="15, 3, 0, 3"
                                                VerticalAlignment="Center"
+                                               Text="{Binding DiscountData.AvailabilityNote}"
+                                               Foreground="{StaticResource TextBrushDarker}"
+                                               d:Foreground="Gray"
+                                               Visibility="{Binding DiscountData.AvailabilityNoteVisibility}" />
+                                    <TextBlock Margin="15, 3, 0, 3"
+                                               VerticalAlignment="Center"
                                                Text="{Binding DiscountData.RegularPriceString}"
                                                TextDecorations="Strikethrough"
                                                Foreground="{StaticResource TextBrushDarker}"

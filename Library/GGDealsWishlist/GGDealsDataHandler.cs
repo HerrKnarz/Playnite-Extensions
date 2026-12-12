@@ -131,6 +131,7 @@ namespace GGDealsWishlist
                 var discountData = new DiscountData()
                 {
                     Available = !cell.ClassList.Contains("unavailable"),
+                    AvailabilityNote = cell.QuerySelector(".price-unavailable")?.TextContent,
                     DiscountString = cell.QuerySelector(".price-inner-wrapper .label-discount")?.GetExclusiveText(),
                     DiscountCode = cell.QuerySelector(".label-code")?.TextContent,
                     DiscountCodeValue = discountCodeValue,
