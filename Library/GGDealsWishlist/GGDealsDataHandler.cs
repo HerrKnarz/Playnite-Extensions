@@ -126,16 +126,16 @@ namespace GGDealsWishlist
 
                 var discountedPrice = cell.QuerySelector(".price-inner-wrapper .price")?.GetExclusiveText();
 
-                var discountCodeValue = cell.QuerySelector(".code")?.Attributes["data-clipboard-text"]?.Value;
+                var discountCodeValue = cell.QuerySelector(".label-code")?.Attributes["data-clipboard-text"]?.Value;
 
                 var discountData = new DiscountData()
                 {
-                    Available = !cell.ClassList.Contains("Unavailable"),
-                    DiscountString = cell.QuerySelector(".price-inner-wrapper .discount")?.GetExclusiveText(),
-                    DiscountCode = cell.QuerySelector(".code")?.TextContent,
+                    Available = !cell.ClassList.Contains("unavailable"),
+                    DiscountString = cell.QuerySelector(".price-inner-wrapper .label-discount")?.GetExclusiveText(),
+                    DiscountCode = cell.QuerySelector(".label-code")?.TextContent,
                     DiscountCodeValue = discountCodeValue,
                     DiscountedPriceString = discountedPrice,
-                    HistoricalLow = cell.QuerySelector(".historical") != null,
+                    HistoricalLow = cell.QuerySelector(".label-historical") != null,
                     RegularPriceString = cell.QuerySelector(".price-inner-wrapper .base-price")?.GetExclusiveText() ?? discountedPrice,
                     ShopLink = $"https://gg.deals{cell.QuerySelector("a.shop-link")?.Attributes["href"]?.Value}",
                     ShopName = cell.QuerySelector("img.shop-image-white")?.Attributes["alt"]?.Value,

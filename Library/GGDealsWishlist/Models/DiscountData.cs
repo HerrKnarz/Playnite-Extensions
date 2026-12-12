@@ -89,7 +89,7 @@ namespace GGDealsWishlist.Models
             get => _discountedPriceString;
             set
             {
-                DiscountedPrice = string.IsNullOrEmpty(value) ? 0 : value.ExtractNumber();
+                DiscountedPrice = string.IsNullOrEmpty(value) ? 0 : value.Replace(" ", "").ExtractNumber();
 
                 SetValue(ref _discountedPriceString, value);
             }
@@ -106,7 +106,7 @@ namespace GGDealsWishlist.Models
             get => _discountString;
             set
             {
-                Discount = string.IsNullOrEmpty(value) ? 0 : value.ExtractNumber();
+                Discount = string.IsNullOrEmpty(value) ? 0 : value.Replace(" ", "").ExtractNumber();
 
                 SetValue(ref _discountString, value);
             }
@@ -146,7 +146,7 @@ namespace GGDealsWishlist.Models
             get => _regularPriceString;
             set
             {
-                RegularPrice = string.IsNullOrEmpty(value) ? 0 : value.ExtractNumber();
+                RegularPrice = string.IsNullOrEmpty(value) ? 0 : value.Replace(" ", "").ExtractNumber();
 
                 SetValue(ref _regularPriceString, value);
             }
