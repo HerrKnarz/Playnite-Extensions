@@ -1,5 +1,14 @@
 AddonId: GGdealsWishlist_ea4636ef-91da-441c-9efb-99dc751c5189
 Packages:
+  - Version: 0.4.6
+    RequiredApiVersion: 6.16.0
+    ReleaseDate: 2026-12-12
+    PackageUrl: https://github.com/HerrKnarz/Playnite-Extensions/releases/download/2026-12-12/GGdealsWishlist_ea4636ef-91da-441c-9efb-99dc751c5189_0_4_6.pext
+    Changelog:
+      - Added info text for unavailable games to the discount view to see if a game wasn't released yet or is no longer available for purchase.'
+      - Fixed missing discount data caused by changes on the website.
+      - Fixed incorrect sorting for games with price values above 1000 in some locales.
+      - Updated localization
   - Version: 0.4.5
     RequiredApiVersion: 6.16.0
     ReleaseDate: 2026-09-23
