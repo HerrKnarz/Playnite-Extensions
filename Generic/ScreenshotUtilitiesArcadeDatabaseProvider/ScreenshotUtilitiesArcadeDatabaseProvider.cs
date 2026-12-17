@@ -14,6 +14,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
+using System.Windows.Controls;
 
 namespace ScreenshotUtilitiesArcadeDatabaseProvider
 {
@@ -29,6 +30,7 @@ namespace ScreenshotUtilitiesArcadeDatabaseProvider
 
         public ScreenshotUtilitiesArcadeDatabaseProvider(IPlayniteAPI api) : base(api)
         {
+            Settings = new ScreenshotUtilitiesArcadeDatabaseProviderSettingsViewModel(this);
             Properties = new GenericPluginProperties
             {
                 HasSettings = false
@@ -40,8 +42,64 @@ namespace ScreenshotUtilitiesArcadeDatabaseProvider
         public string ProviderName { get; set; } = _websiteName;
         public bool SupportsAutomaticScreenshots { get; set; } = true;
         public bool SupportsScreenshotSearch { get; set; } = true;
+        private ScreenshotUtilitiesArcadeDatabaseProviderSettingsViewModel Settings { get; set; }
+
+        public override ISettings GetSettings(bool firstRunSettings) => Settings;
+
+        // No own settings page: Screenshot Utilities shows GetProviderSettingsView on its provider page.
+        public override UserControl GetSettingsView(bool firstRunSettings) => null;
+
+        public UserControl GetProviderSettingsView() => new ScreenshotUtilitiesArcadeDatabaseProviderSettingsView { DataContext = Settings };
 
         public async Task<bool> CleanUpAsync(Game game) => await ScreenshotHelper.DeleteOrphanedJsonFiles(game.Id, Id);
+
+        /// <summary>
+        /// Applies a changed media choice to every saved group: switched-off kinds are removed, and
+        /// the next load fetches again, so switched-on kinds don't wait for the refresh interval.
+        /// </summary>
+        internal void ApplyMediaChoiceToSavedGroups(Func<ArcadeDatabaseCategory, bool> loads)
+        {
+            try
+            {
+                var basePath = ScreenshotHelper.IsScreenshotUtilitiesInstalled ? ScreenshotHelper.GetDownloadPath(createDir: false) : null;
+
+                if (basePath is null || !basePath.Exists)
+                {
+                    return;
+                }
+
+                foreach (var file in basePath.EnumerateDirectories()
+                    .Select(gameFolder => new DirectoryInfo(Path.Combine(gameFolder.FullName, Id.ToString())))
+                    .Where(providerFolder => providerFolder.Exists)
+                    .SelectMany(providerFolder => providerFolder.EnumerateFiles("*.json")))
+                {
+                    try
+                    {
+                        var screenshotGroup = ScreenshotGroup.CreateFromFile(file);
+
+                        if (screenshotGroup == null)
+                        {
+                            continue;
+                        }
+
+                        ArcadeDatabaseMedia.RemoveSwitchedOff(screenshotGroup.Screenshots, loads);
+                        // Setting LastUpdate clears IgnoreGame when items remain; the user's choice must survive.
+                        var ignoreGame = screenshotGroup.IgnoreGame;
+                        screenshotGroup.LastUpdate = DateTime.MinValue;
+                        screenshotGroup.IgnoreGame = ignoreGame;
+                        screenshotGroup.Save();
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error(ex, $"Couldn't apply the media choice to {file.FullName}");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Couldn't apply the media choice to the saved Arcade Database media");
+            }
+        }
 
         public async Task<bool> FetchScreenshotsAsync(Game game, int daysSinceLastUpdate, bool forceUpdate, string romName = default)
         {
@@ -171,7 +229,8 @@ namespace ScreenshotUtilitiesArcadeDatabaseProvider
         {
             var url = $"{_pageUrl}{_screenshotGroup.GameIdentifier}";
 
-            var updated = false;
+            // Switched-off kinds are dropped from earlier fetches, even if the page fails.
+            var updated = ArcadeDatabaseMedia.RemoveSwitchedOff(_screenshotGroup.Screenshots, Settings.Settings.Loads);
 
             try
             {
@@ -179,7 +238,7 @@ namespace ScreenshotUtilitiesArcadeDatabaseProvider
 
                 if (urlLoadResult.StatusCode != HttpStatusCode.OK || urlLoadResult.PageText.IsNullOrEmpty())
                 {
-                    return false;
+                    return updated;
                 }
 
                 var document = new HtmlDocument();
@@ -189,36 +248,21 @@ namespace ScreenshotUtilitiesArcadeDatabaseProvider
 
                 if (htmlNodes == null || (htmlNodes.Count == 0))
                 {
-                    return false;
+                    return updated;
                 }
 
                 foreach (var node in htmlNodes.Where(n => n.SelectSingleNode("./div/img") != null))
                 {
                     var imageUrl = node.SelectSingleNode("./div/img").GetAttributeValue("data-custom-src_full", "");
                     var name = node.SelectSingleNode("./span").InnerText;
-                    var mediaType = MediaType.Screenshot;
+                    var (mediaType, category) = ArcadeDatabaseMedia.Classify(imageUrl);
 
-                    mediaType = name.Contains("Artwork") ? MediaType.Artwork
-                        : name.Contains("Boss") ? MediaType.Screenshot
-                        : name.Contains("Cabinet") ? MediaType.ArcadeCabinet
-                        : name.Contains("CPO") ? MediaType.ArcadeControlPanel
-                        : name.Contains("Decal") ? MediaType.Decal
-                        : name.Equals("End") ? MediaType.Screenshot
-                        : name.Contains("Flyer") ? MediaType.Advertisement
-                        : name.Contains("Game") ? MediaType.Screenshot
-                        : name.Contains("How To") ? MediaType.ArcadeControlsInfo
-                        : name.Contains("Logo") ? MediaType.Screenshot
-                        : name.Contains("Manual") ? MediaType.Manual
-                        : name.Contains("Marquee") ? MediaType.ArcadeMarquee
-                        : name.Contains("PCB") ? MediaType.ArcadeCircuit
-                        : name.Contains("Score") ? MediaType.Screenshot
-                        : name.Contains("Select") ? MediaType.Screenshot
-                        : name.Contains("Title") ? MediaType.Screenshot
-                        : name.Contains("Versus") ? MediaType.Screenshot
-                        : name.Contains("Warning") ? MediaType.Screenshot
-                        : MediaType.Unknown;
+                    if (!Settings.Settings.Loads(category))
+                    {
+                        continue;
+                    }
 
-                    var screenshot = _screenshotGroup.Screenshots.FirstOrDefault(es => es.Path.Equals(imageUrl));
+                    var screenshot = _screenshotGroup.Screenshots.FirstOrDefault(es => string.Equals(es.Path, imageUrl, StringComparison.Ordinal));
 
                     if (screenshot == default)
                     {
